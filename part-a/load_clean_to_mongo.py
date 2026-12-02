@@ -1,5 +1,6 @@
 import csv
 import os
+import time
 from pathlib import Path
 from pymongo import MongoClient
 
@@ -50,10 +51,12 @@ def main():
     print(f"Collection {DB_NAME}.{COLLECTION_NAME} vidée avant rechargement propre.")
 
     total_inserted = 0
+    t_ingest_start = time.perf_counter()
 
     for csv_path in csv_files:
         batch = []
         file_inserted = 0
+        t_file_start = time.perf_counter()
 
         with csv_path.open("r", encoding="utf-8", errors="replace") as f:
             reader = csv.DictReader(f)
@@ -78,11 +81,17 @@ def main():
             collection.insert_many(batch, ordered=False)
             file_inserted += len(batch)
 
+        file_elapsed = time.perf_counter() - t_file_start
         total_inserted += file_inserted
-        print(f"[OK] {csv_path.name} -> {file_inserted} documents insérés")
+        print(f"[OK] {csv_path.name} -> {file_inserted} documents insérés en {file_elapsed:.2f} s")
+
+    ingest_elapsed = time.perf_counter() - t_ingest_start
+    throughput = total_inserted / ingest_elapsed if ingest_elapsed > 0 else 0
+    print(f"Temps total d'ingestion : {ingest_elapsed:.2f} s ({throughput:.0f} docs/s)")
 
     # Création des index
     print("Création des index...")
+    t_idx_start = time.perf_counter()
     collection.create_index("label")
     collection.create_index("detailed_label")
     collection.create_index("scenario")
@@ -90,6 +99,8 @@ def main():
     collection.create_index("doc_hash", unique=True)
     collection.create_index("proto")
     collection.create_index("id_orig_h")
+    idx_elapsed = time.perf_counter() - t_idx_start
+    print(f"Index créés en {idx_elapsed:.2f} s.")
 
     print(f"Terminé : {total_inserted} documents dans {DB_NAME}.{COLLECTION_NAME}.")
 
