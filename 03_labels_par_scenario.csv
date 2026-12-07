@@ -1,0 +1,9 @@
+﻿_id,total
+"{'scenario': 'CTU-Honeypot-Capture-4-1', 'label': 'Benign'}",452
+"{'scenario': 'CTU-Honeypot-Capture-7-1', 'label': 'Benign'}",130
+"{'scenario': 'CTU-IoT-Malware-Capture-34-1', 'label': 'Benign'}",1923
+"{'scenario': 'CTU-IoT-Malware-Capture-34-1', 'label': 'Malicious'}",21222
+"{'scenario': 'CTU-IoT-Malware-Capture-48-1', 'label': 'Benign'}",3734
+"{'scenario': 'CTU-IoT-Malware-Capture-48-1', 'label': 'Malicious'}",3390604
+"{'scenario': 'CTU-IoT-Malware-Capture-49-1', 'label': 'Benign'}",3665
+"{'scenario': 'CTU-IoT-Malware-Capture-49-1', 'label': 'Malicious'}",5406896
