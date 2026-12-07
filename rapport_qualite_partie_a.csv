@@ -1,0 +1,6 @@
+﻿scenario,total_rows,benign,malicious,other_labels,rows_with_missing_critical_values,missing_critical_values,missing_detailed_label,invalid_numeric_values
+CTU-Honeypot-Capture-4-1,452,452,0,0,0,0,452,0
+CTU-Honeypot-Capture-7-1,130,130,0,0,0,0,130,0
+CTU-IoT-Malware-Capture-34-1,23145,1923,21222,0,0,0,1923,0
+CTU-IoT-Malware-Capture-48-1,3394338,3734,3390604,0,0,0,3734,0
+CTU-IoT-Malware-Capture-49-1,5410561,3665,5406896,0,0,0,3665,0

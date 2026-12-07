@@ -1,0 +1,55 @@
+{
+    "total_documents": 8828626,
+    "labels": [
+        {
+            "_id": "Malicious",
+            "total": 8818722
+        },
+        {
+            "_id": "Benign",
+            "total": 9904
+        }
+    ],
+    "scenarios": [
+        {
+            "_id": "CTU-Honeypot-Capture-4-1",
+            "total": 452
+        },
+        {
+            "_id": "CTU-Honeypot-Capture-7-1",
+            "total": 130
+        },
+        {
+            "_id": "CTU-IoT-Malware-Capture-34-1",
+            "total": 23145
+        },
+        {
+            "_id": "CTU-IoT-Malware-Capture-48-1",
+            "total": 3394338
+        },
+        {
+            "_id": "CTU-IoT-Malware-Capture-49-1",
+            "total": 5410561
+        }
+    ],
+    "missing_fields": {
+        "ts": 0,
+        "uid": 0,
+        "id_orig_h": 0,
+        "id_orig_p": 0,
+        "id_resp_h": 0,
+        "id_resp_p": 0,
+        "proto": 0,
+        "label": 0,
+        "detailed_label": 9904,
+        "scenario": 0,
+        "source_file": 0,
+        "doc_hash": 0
+    },
+    "missing_doc_hash": 0,
+    "collection_stats_mb": {
+        "logical": 5762.54,
+        "storage": 1416.95,
+        "indexes": 1734.42
+    }
+}

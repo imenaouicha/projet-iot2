@@ -1,0 +1,64 @@
+{
+    "generated_at": "2026-12-07T22:08:16",
+    "scenarios_analyses": 5,
+    "total_rows": 8828626,
+    "total_benign": 9904,
+    "total_malicious": 8818722,
+    "details": [
+        {
+            "scenario": "CTU-Honeypot-Capture-4-1",
+            "total_rows": 452,
+            "benign": 452,
+            "malicious": 0,
+            "other_labels": 0,
+            "rows_with_missing_critical_values": 0,
+            "missing_critical_values": 0,
+            "missing_detailed_label": 452,
+            "invalid_numeric_values": 0
+        },
+        {
+            "scenario": "CTU-Honeypot-Capture-7-1",
+            "total_rows": 130,
+            "benign": 130,
+            "malicious": 0,
+            "other_labels": 0,
+            "rows_with_missing_critical_values": 0,
+            "missing_critical_values": 0,
+            "missing_detailed_label": 130,
+            "invalid_numeric_values": 0
+        },
+        {
+            "scenario": "CTU-IoT-Malware-Capture-34-1",
+            "total_rows": 23145,
+            "benign": 1923,
+            "malicious": 21222,
+            "other_labels": 0,
+            "rows_with_missing_critical_values": 0,
+            "missing_critical_values": 0,
+            "missing_detailed_label": 1923,
+            "invalid_numeric_values": 0
+        },
+        {
+            "scenario": "CTU-IoT-Malware-Capture-48-1",
+            "total_rows": 3394338,
+            "benign": 3734,
+            "malicious": 3390604,
+            "other_labels": 0,
+            "rows_with_missing_critical_values": 0,
+            "missing_critical_values": 0,
+            "missing_detailed_label": 3734,
+            "invalid_numeric_values": 0
+        },
+        {
+            "scenario": "CTU-IoT-Malware-Capture-49-1",
+            "total_rows": 5410561,
+            "benign": 3665,
+            "malicious": 5406896,
+            "other_labels": 0,
+            "rows_with_missing_critical_values": 0,
+            "missing_critical_values": 0,
+            "missing_detailed_label": 3665,
+            "invalid_numeric_values": 0
+        }
+    ]
+}
