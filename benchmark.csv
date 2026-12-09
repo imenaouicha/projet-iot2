@@ -1,0 +1,11 @@
+base,operation,temps_s,n,debit_par_s,note
+source:csv,lecture + normalisation,3.9857,50000,12545,
+Redis,ingestion compteurs (naive),20.0457,50000,2494,fenêtre 60s
+Redis,ingestion compteurs (batch),1.9598,50000,25513,fenêtre 60s
+Redis,requête flux_par_fenetre (médiane),0.1162,1602,13792,
+Redis,requête top10_src_global (médiane),0.0853,10,117,
+Redis,requête top10_dst_global (médiane),0.1759,10,57,
+Redis,requête top10_src_malveillants (médiane),0.1105,2,18,
+Redis,requête ratio_malveillant (médiane),6.9172,1602,232,
+Redis Streams,XADD (rejeu sans pause),7.2049,50000,6940,
+Redis Streams,XREADGROUP + XACK + compteurs,15.8835,50000,3148,2 sources en alerte
