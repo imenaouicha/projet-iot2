@@ -1,38 +1,50 @@
 {
-  "generated_at": "2026-12-10T17:32:09",
+  "generated_at": "2026-12-10T20:18:28",
   "window_s": 60,
   "files": {
+    "redis_traffic_timeseries.csv": {
+      "rows": 2183,
+      "description": "Flux par fenêtre de temps (total, malveillants, bénins, ratio)"
+    },
+    "redis_proto_per_window.csv": {
+      "rows": 3914,
+      "description": "Flux par protocole et par fenêtre"
+    },
+    "redis_top_src.csv": {
+      "rows": 20,
+      "description": "Top IP sources (tous flux)"
+    },
     "neo4j_top_degree.csv": {
       "rows": 14,
       "description": "Top hôtes par degré (entrant + sortant)"
     },
     "neo4j_fan_out.csv": {
-      "rows": 1,
+      "rows": 0,
       "description": "Hôtes qui contactent beaucoup de destinations différentes (scan / propagation)"
     },
     "neo4j_fan_in.csv": {
-      "rows": 14,
+      "rows": 13,
       "description": "Hôtes contactés par beaucoup de sources (serveur C&C probable)"
     },
     "neo4j_malicious_ports.csv": {
-      "rows": 5,
+      "rows": 0,
       "description": "Ports de destination les plus utilisés par les communications malveillantes"
     },
     "neo4j_shortest_path.csv": {
       "rows": 1,
-      "description": "Plus court chemin 192.168.1.200 -> 106.20.47.43"
+      "description": "Plus court chemin 192.168.1.200 -> 106.185.124.133"
     },
     "neo4j_top_edges.csv": {
       "rows": 1000,
       "description": "Relations les plus actives (pour dessiner le graphe)"
     }
   },
-  "redis": "erreur : aucune fenêtre trouvée : lance d'abord redis_counters.py",
+  "redis": "erreur : Timeout reading from socket",
   "neo4j": "ok",
   "neo4j_graph": {
     "hosts": 6679218,
     "relations": 6682962,
-    "flows": 8418874,
-    "malicious_flows": 8411126
+    "flows": 8828626,
+    "malicious_flows": 8818722
   }
 }
