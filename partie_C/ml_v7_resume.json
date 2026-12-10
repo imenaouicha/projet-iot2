@@ -1,0 +1,42 @@
+{
+    "aleatoire": {
+        "accuracy": 0.9975133214920071,
+        "f1_benin": 0.9954218443427076,
+        "f1_malveillant": 0.9982930992440868
+    },
+    "scenarios_inconnus": [
+        {
+            "scénario": "34-1",
+            "bénins": 688,
+            "malveillants": 3240,
+            "bénin P": 0.344,
+            "bénin R": 0.996,
+            "bénin F1": 0.512,
+            "malv. P": 0.998,
+            "malv. R": 0.598,
+            "malv. F1": 0.748
+        },
+        {
+            "scénario": "48-1",
+            "bénins": 737,
+            "malveillants": 6743,
+            "bénin P": 0.098,
+            "bénin R": 0.999,
+            "bénin F1": 0.179,
+            "malv. P": 0.0,
+            "malv. R": 0.0,
+            "malv. F1": 0.0
+        },
+        {
+            "scénario": "49-1",
+            "bénins": 2029,
+            "malveillants": 281,
+            "bénin P": 0.999,
+            "bénin R": 0.598,
+            "bénin F1": 0.748,
+            "malv. P": 0.255,
+            "malv. R": 0.996,
+            "malv. F1": 0.407
+        }
+    ]
+}

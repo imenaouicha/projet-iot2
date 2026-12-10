@@ -1,0 +1,22 @@
+Chargement des données...
+Doublons supprimés : 46699 (reste 14075 lignes)
+
+=== Évaluation 1 : séparation au hasard (cas facile) ===
+              precision    recall  f1-score   support
+
+       Bénin      0.992     0.999     0.995       762
+ Malveillant      1.000     0.997     0.998      2053
+
+    accuracy                          0.998      2815
+   macro avg      0.996     0.998     0.997      2815
+weighted avg      0.998     0.998     0.998      2815
+
+=== Évaluation 2 : test sur un scénario jamais vu ===
+scénario  bénins  malveillants  bénin P  bénin R  bénin F1  malv. P  malv. R  malv. F1
+    34-1     688          3240    0.344    0.996     0.512    0.998    0.598     0.748
+    48-1     737          6743    0.098    0.999     0.179    0.000    0.000     0.000
+    49-1    2029           281    0.999    0.598     0.748    0.255    0.996     0.407
+P = précision, R = rappel
+
+Fichiers créés : ml_v7_matrices_confusion.png, ml_v7_feature_importances.csv,
+ml_v7_predictions.csv, ml_v7_scenarios_inconnus.csv, ml_v7_resume.json, modele_final_v7.joblib
