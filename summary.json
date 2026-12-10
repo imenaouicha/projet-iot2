@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-12-10T17:32:09",
+  "window_s": 60,
+  "files": {
+    "neo4j_top_degree.csv": {
+      "rows": 14,
+      "description": "Top hôtes par degré (entrant + sortant)"
+    },
+    "neo4j_fan_out.csv": {
+      "rows": 1,
+      "description": "Hôtes qui contactent beaucoup de destinations différentes (scan / propagation)"
+    },
+    "neo4j_fan_in.csv": {
+      "rows": 14,
+      "description": "Hôtes contactés par beaucoup de sources (serveur C&C probable)"
+    },
+    "neo4j_malicious_ports.csv": {
+      "rows": 5,
+      "description": "Ports de destination les plus utilisés par les communications malveillantes"
+    },
+    "neo4j_shortest_path.csv": {
+      "rows": 1,
+      "description": "Plus court chemin 192.168.1.200 -> 106.20.47.43"
+    },
+    "neo4j_top_edges.csv": {
+      "rows": 1000,
+      "description": "Relations les plus actives (pour dessiner le graphe)"
+    }
+  },
+  "redis": "erreur : aucune fenêtre trouvée : lance d'abord redis_counters.py",
+  "neo4j": "ok",
+  "neo4j_graph": {
+    "hosts": 6679218,
+    "relations": 6682962,
+    "flows": 8418874,
+    "malicious_flows": 8411126
+  }
+}
