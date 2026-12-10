@@ -1,6 +1,1 @@
-port,proto,flux_mal,nb_relations
-80,tcp,14393,2
-6667,tcp,6706,1
-63798,tcp,121,1
-256,udp,1,1
-5376,udp,1,1
+
