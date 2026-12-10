@@ -1,0 +1,6 @@
+pandas
+numpy
+neo4j
+redis
+pymongo
+tabulate
