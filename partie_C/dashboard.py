@@ -12,7 +12,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# On cache le menu "Deploy" et le footer de Streamlit pour faire plus pro
+
 hide_streamlit_style = """
             <style>
             #MainMenu {visibility: hidden;}
