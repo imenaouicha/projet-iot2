@@ -1,22 +1,4 @@
-section,step,status,time_s,n,rate_per_s,note,error
-source,lecture + normalisation (comptage),ok,127.3376,8828626.0,69332.0,"8828626 lus, 8828626 conservés, 0 rejetés {'ts_invalide': 0, 'src_ip_manquante': 0, 'dst_ip_manquante': 0} ; labels {'Malicious': 8818722, 'Benign': 9904, 'Unknown': 0}",
-mongo,estimated_document_count,ok,0.8892,0.0,,comparaison non applicable (--limit ou source csv),
-counters,connexion Redis,ok,0.2169,,,,
-counters,flush clés compteurs,ok,0.0123,0.0,,,
-counters,ingestion naïve (échantillon),ok,28.5983,100000.0,3497.0,échantillon de 100000 flux max ; jamais lancé sur le jeu complet,
-counters,flush clés compteurs,ok,0.2888,9884.0,,,
-counters,ingestion batch (même échantillon),ok,6.1371,100000.0,16294.0,même échantillon de 100000 flux que le mode naïf ; 4.7x plus rapide que naïf,
-counters,flush clés compteurs,ok,0.2641,9884.0,,,
-counters,ingestion batch (jeu complet),ok,608.6602,8828626.0,14505.0,"jeu complet, fenêtre 60s",
-counters,vérification des totaux,ok,3.598,8828626.0,,2183 fenêtres ; total Redis vs flux conservés de la source,
-counters,lecture flux_par_fenetre,ok,0.1054,2183.0,,médiane de 5 exécutions ; n = lignes retournées,
-counters,lecture top10_src_global,ok,0.005,10.0,,médiane de 5 exécutions ; n = lignes retournées,
-counters,lecture top10_dst_global,ok,0.0047,10.0,,médiane de 5 exécutions ; n = lignes retournées,
-counters,lecture top10_src_malveillants,ok,0.0047,4.0,,médiane de 5 exécutions ; n = lignes retournées,
-counters,lecture ratio_malveillant,ok,0.1937,2183.0,,médiane de 5 exécutions ; n = lignes retournées,
-counters,lecture top10_src sur 60 fenêtres (ZUNIONSTORE par groupes),ok,0.0182,1.0,,médiane de 5 exécutions ; n = lignes retournées,
-streams,reset stream + compteurs live,ok,3.1427,,,,
-streams,rejeu XADD,ok,61.858,500000.0,8083.0,XADD ; simulation de streaming historique (rejeu sans pause),
-streams,consommation XREADGROUP/XACK,ok,124.2841,500000.0,4023.0,XREADGROUP + XACK + compteurs ; 2 sources en alerte,
-streams,vérification produits/consommés,ok,0.073,500000.0,,produits 500000 / consommés 500000 / en attente 0,
-neo4j-import,connexion Neo4j,ok,1.6102,,,,
+Base,Operation,Time_s,Rows
+MongoDB,Estimated Count,0.02271689986810088,8828626
+Neo4j,Count Hosts,0.07101120008155704,6679218
+Redis,Top 10 Src IPs (ZREVRANGE),0.03349719988182187,1
