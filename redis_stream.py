@@ -1,13 +1,23 @@
-"""Rejeu des flux via Redis Streams (producteur) + consommation par groupe (détection simple par seuil).
 
-  python redis_streams.py produce --speed 3600     # 1 h de trafic rejoué en ~1 s
-  python redis_streams.py consume                  # consomme, met à jour des compteurs, lève des alertes
-  
-Note : Il s'agit d'une simulation de rejeu de données historiques, et non d'une capture réseau en temps réel.
 """
+Rejeu des flux IoT-23 avec Redis Streams.
+
+Commandes :
+    python redis_stream.py run --source mongo --expect-total 8828626
+    python redis_stream.py run --source mongo --expect-total 8828626 --speed 3600
+    python redis_stream.py verify
+    python redis_stream.py reset
+
+Le producteur et le consommateur fonctionnent simultanément.
+Les messages traités sont acquittés puis supprimés du Stream.
+Les compteurs permettent de vérifier le volume réellement traité.
+"""
+
 import argparse
-import os
+import threading
 import time
+import traceback
+import os
 
 import redis
 
@@ -15,152 +25,330 @@ from common import REDIS_HOST, REDIS_PORT, add_source_args, iter_chunks
 
 STREAM = "iot:flows"
 GROUP = "detectors"
-LIVE_W = 10  # fenêtre (s) du détecteur
-ALERT_THRESHOLD = int(os.getenv("ALERT_THRESHOLD", "100"))  # flux d une même source par fenêtre LIVE_W
+LIVE_W = 10
+ALERT_THRESHOLD = int(os.getenv("ALERT_THRESHOLD", "100"))
+
+PRODUCED_KEY = "iot:streams:produced"
+CONSUMED_KEY = "iot:streams:consumed"
+
+BATCH_SIZE = 500
+CONSUMER_NAME = "consumer-1"
 
 
 def client():
-    return redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
+    return redis.Redis(
+        host=REDIS_HOST,
+        port=REDIS_PORT,
+        decode_responses=True
+    )
 
-
-def produce(r, chunks, speed=0.0, maxlen=1_000_000, batch=500):
-    """Rejoue les flux dans l'ordre des timestamps. speed=0 : aussi vite que possible ;
-    speed=N : N secondes de trafic réel par seconde de rejeu."""
-    n, prev_ts, t0 = 0, None, time.perf_counter()
-    pipe = r.pipeline(transaction=False)
-    pending = 0
-    for df in chunks:
-        df = df.sort_values("ts")
-        for row in df.itertuples():
-            if speed > 0 and prev_ts is not None and pending == 0:
-                gap = (row.ts - prev_ts) / speed
-                if gap > 0:
-                    time.sleep(min(gap, 1.0))
-            fields = {"ts": row.ts, "src": row.src_ip, "dst": row.dst_ip, "dport": row.dst_port,
-                      "proto": row.proto, "bytes": row.orig_bytes + row.resp_bytes, "label": row.label}
-            pipe.xadd(STREAM, fields, maxlen=maxlen, approximate=True)
-            pending += 1
-            n += 1
-            if pending >= batch:
-                pipe.execute()
-                pending = 0
-                prev_ts = row.ts
-    pipe.execute()
-    dt = time.perf_counter() - t0
-    return {"events": n, "seconds": dt, "events_per_s": n / dt if dt else 0}
-
-
-def consume(r, count=500, idle_exit_s=3, consumer="c1"):
-    """Lit via un consumer group (XREADGROUP + XACK), compte par source et fenêtre, lève des alertes.
-    Gère les messages en attente (pending) et évite les pertes."""
-    try:
-        r.xgroup_create(STREAM, GROUP, id="0", mkstream=True)
-    except redis.ResponseError as e:
-        if "BUSYGROUP" not in str(e):
-            raise
-            
-    # 1. Gestion des messages en attente (pending) d'une session précédente
-    try:
-        pending_info = r.xpending(STREAM, GROUP)
-        if pending_info and pending_info.get("pending", 0) > 0:
-            print(f"Reprise de {pending_info['pending']} messages en attente (pending)...")
-            pending_msgs = r.xreadgroup(GROUP, consumer, {STREAM: "0"}, count=count)
-            for stream, msgs in pending_msgs:
-                for mid, f in msgs:
-                    # On traite le message perdu (on vérifie qu'il est bien formé)
-                    if "ts" in f and "src" in f:
-                        win = int(float(f["ts"]) // LIVE_W * LIVE_W)
-                        r.zincrby(f"iot:live:{LIVE_W}s:{win}:src", 1, f["src"])
-                        r.incr("iot:live:total")
-                        r.incr(f"iot:live:label:{f.get('label', 'Unknown')}")
-                    r.xack(STREAM, GROUP, mid)
-    except Exception as e:
-        print(f"Avertissement lors de la gestion du pending : {e}")
-
-    # 2. Boucle normale de consommation
-    n, alerts, t0, last = 0, set(), time.perf_counter(), time.perf_counter()
-    while True:
-        resp = r.xreadgroup(GROUP, consumer, {STREAM: ">"}, count=count, block=1000)
-        if not resp:
-            if time.perf_counter() - last > idle_exit_s:
-                break
-            continue
-        last = time.perf_counter()
-        pipe = r.pipeline(transaction=False)
-        ids = []
-        for _, msgs in resp:
-            for mid, f in msgs:
-                ids.append(mid)
-                
-                # Vérification de sécurité : le message est-il valide ?
-                if "ts" in f and "src" in f:
-                    win = int(float(f["ts"]) // LIVE_W * LIVE_W)
-                    ck = f"iot:live:{LIVE_W}s:{win}:src"
-                    pipe.zincrby(ck, 1, f["src"])
-                    pipe.expire(ck, 3600)
-                    pipe.incr("iot:live:total")
-                    pipe.incr(f"iot:live:label:{f.get('label', 'Unknown')}")
-        
-        # Acquittement (XACK) de tous les messages du lot
-        pipe.xack(STREAM, GROUP, *ids)
-        pipe.execute()
-        n += len(ids)
-        
-        # 3. Détection : une seule vérification par (source, fenêtre) distinct du lot, en pipeline
-        todo = set()
-        for _, msgs in resp:
-            for _, f in msgs:
-                if "ts" in f and "src" in f:
-                    todo.add((f["src"], int(float(f["ts"]) // LIVE_W * LIVE_W)))
-        todo = list(todo - alerts)
-        
-        zp = r.pipeline(transaction=False)
-        for src, win in todo:
-            zp.zscore(f"iot:live:{LIVE_W}s:{win}:src", src)
-        for (src, win), score in zip(todo, zp.execute()):
-            if (score or 0) >= ALERT_THRESHOLD:
-                alerts.add((src, win))
-                r.sadd("iot:alerts", src)
-                
-    dt = time.perf_counter() - t0 - idle_exit_s
-    return {"events": n, "seconds": max(dt, 1e-9), "events_per_s": n / max(dt, 1e-9),
-            "alert_sources": sorted(r.smembers("iot:alerts"))[:10], "n_alert_sources": r.scard("iot:alerts")}
 
 def reset(r):
-    """Supprime le stream et les compteurs live pour repartir à zéro."""
-    r.delete(STREAM, "iot:alerts", "iot:live:total", "iot:live:label:Malicious", "iot:live:label:Benign", "iot:live:label:Unknown")
-    for k in r.scan_iter(match="iot:live:*"):
-        r.delete(k)
-    print("Stream et compteurs live supprimés")
+    """Réinitialise les données du traitement Streams."""
+    keys = list(r.scan_iter(match="iot:live:*"))
+    keys += list(r.scan_iter(match="iot:streams:*"))
+    keys += list(r.scan_iter(match="iot:flows"))
+
+    if keys:
+        r.delete(*keys)
+
+    r.delete(
+        "iot:alerts",
+        "iot:live:total",
+        "iot:live:label:Malicious",
+        "iot:live:label:Benign",
+        "iot:live:label:Unknown"
+    )
+
+    print("Données Redis Streams réinitialisées.")
+
+
+def process_messages(r, messages):
+    """Traite, acquitte et supprime un lot de messages."""
+    if not messages:
+        return 0
+
+    pipe = r.pipeline(transaction=False)
+    ids = []
+    detections = set()
+
+    for message_id, fields in messages:
+        ids.append(message_id)
+
+        if "ts" not in fields or "src" not in fields:
+            continue
+
+        try:
+            timestamp = float(fields["ts"])
+            source = fields["src"]
+            label = fields.get("label", "Unknown")
+            window = int(timestamp // LIVE_W * LIVE_W)
+
+            key = f"iot:live:{LIVE_W}s:{window}:src"
+
+            pipe.zincrby(key, 1, source)
+            pipe.expire(key, 86400)
+            pipe.incr("iot:live:total")
+            pipe.incr(f"iot:live:label:{label}")
+
+            detections.add((source, window))
+
+        except (ValueError, TypeError):
+            continue
+
+    # Enregistrer les compteurs avant l'acquittement.
+    pipe.execute()
+
+    # Vérifier les seuils d'alerte.
+    if detections:
+        ordered = list(detections)
+        check = r.pipeline(transaction=False)
+
+        for source, window in ordered:
+            key = f"iot:live:{LIVE_W}s:{window}:src"
+            check.zscore(key, source)
+
+        scores = check.execute()
+
+        alert_pipe = r.pipeline(transaction=False)
+
+        for (source, window), score in zip(ordered, scores):
+            if (score or 0) >= ALERT_THRESHOLD:
+                alert_pipe.sadd("iot:alerts", source)
+
+        alert_pipe.execute()
+
+    # Acquitter puis supprimer les messages traités.
+    ack_pipe = r.pipeline(transaction=False)
+    ack_pipe.xack(STREAM, GROUP, *ids)
+    ack_pipe.xdel(STREAM, *ids)
+    ack_pipe.incrby(CONSUMED_KEY, len(ids))
+    ack_pipe.execute()
+
+    return len(ids)
+
+
+def produce_thread(r, chunks, speed, done, errors):
+    """Produit les événements depuis MongoDB ou les CSV."""
+    produced = 0
+    previous_ts = None
+    start = time.perf_counter()
+
+    try:
+        for df in chunks:
+            df = df.sort_values("ts")
+
+            pipe = r.pipeline(transaction=False)
+            pending = 0
+
+            for row in df.itertuples():
+                if speed > 0 and previous_ts is not None:
+                    gap = (float(row.ts) - float(previous_ts)) / speed
+
+                    if gap > 0:
+                        time.sleep(min(gap, 1.0))
+
+                fields = {
+                    "ts": row.ts,
+                    "src": row.src_ip,
+                    "dst": row.dst_ip,
+                    "dport": row.dst_port,
+                    "proto": row.proto,
+                    "bytes": row.orig_bytes + row.resp_bytes,
+                    "label": row.label
+                }
+
+                pipe.xadd(STREAM, fields)
+                pending += 1
+                produced += 1
+                previous_ts = row.ts
+
+                if pending >= BATCH_SIZE:
+                    pipe.incrby(PRODUCED_KEY, pending)
+                    pipe.execute()
+                    pending = 0
+
+            if pending:
+                pipe.incrby(PRODUCED_KEY, pending)
+                pipe.execute()
+
+        duration = time.perf_counter() - start
+
+        print(
+            "PRODUCTEUR TERMINÉ :",
+            {
+                "events": produced,
+                "seconds": round(duration, 2),
+                "events_per_s": round(produced / duration, 2)
+                if duration else 0
+            }
+        )
+
+    except Exception:
+        errors.append(traceback.format_exc())
+
+    finally:
+        done.set()
+
 
 def verify(r):
-    """Vérifie que tous les messages produits ont été consommés."""
-    info = r.xinfo_stream(STREAM)
-    produced = info.get("length", 0)
-    pending = r.xpending(STREAM, GROUP) or {}
-    pending_count = pending.get("pending", 0)
-    consumed = produced - pending_count
-    
-    ok = pending_count == 0
-    return {"produced": produced, "consumed": consumed, "pending": pending_count, "ok": ok,
-            "explication_ecart": "Il reste des messages non acquittés dans le stream." if not ok else ""}
+    """Vérifie les compteurs et les messages encore présents."""
+    produced = int(r.get(PRODUCED_KEY) or 0)
+    consumed = int(r.get(CONSUMED_KEY) or 0)
+
+    try:
+        pending_info = r.xpending(STREAM, GROUP)
+        pending = int(pending_info.get("pending", 0))
+    except redis.ResponseError:
+        pending = 0
+
+    remaining = r.xlen(STREAM)
+
+    ok = (
+        produced == consumed
+        and pending == 0
+        and remaining == 0
+    )
+
+    return {
+        "produced": produced,
+        "consumed": consumed,
+        "pending": pending,
+        "remaining_in_stream": remaining,
+        "ok": ok
+    }
+
+
+def run(r, chunks, speed=0.0, expected_total=None):
+    """Lance le producteur et le consommateur simultanément."""
+
+    reset(r)
+
+    try:
+        r.xgroup_create(
+            STREAM,
+            GROUP,
+            id="0",
+            mkstream=True
+        )
+    except redis.ResponseError as exc:
+        if "BUSYGROUP" not in str(exc):
+            raise
+
+    done = threading.Event()
+    errors = []
+
+    producer = threading.Thread(
+        target=produce_thread,
+        args=(r, chunks, speed, done, errors),
+        daemon=True
+    )
+
+    print("Démarrage du rejeu historique IoT-23...")
+    print("Producteur et consommateur simultanés.")
+
+    start = time.perf_counter()
+    producer.start()
+
+    last_activity = time.perf_counter()
+
+    try:
+        while True:
+            response = r.xreadgroup(
+                GROUP,
+                CONSUMER_NAME,
+                {STREAM: ">"},
+                count=BATCH_SIZE,
+                block=1000
+            )
+
+            if response:
+                for _, messages in response:
+                    process_messages(r, messages)
+
+                last_activity = time.perf_counter()
+
+            elif done.is_set():
+                if time.perf_counter() - last_activity >= 2:
+                    break
+
+        producer.join()
+
+        if errors:
+            raise RuntimeError(
+                "Erreur du producteur :\n" + "\n".join(errors)
+            )
+
+        duration = time.perf_counter() - start
+
+        result = verify(r)
+
+        result["expected_total"] = expected_total
+
+        if expected_total is not None:
+            result["expected_match"] = (
+                result["produced"] == expected_total
+                and result["consumed"] == expected_total
+            )
+            result["ok"] = result["ok"] and result["expected_match"]
+
+        result["seconds"] = round(duration, 2)
+        result["events_per_s"] = round(
+            result["consumed"] / duration, 2
+        ) if duration else 0
+
+        print("\n========== RÉSULTAT FINAL ==========")
+        print(result)
+        print("====================================")
+
+        return result
+
+    except Exception:
+        print("Erreur pendant le traitement.")
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+
+    parser.add_argument(
+        "action",
+        choices=["run", "produce", "consume", "reset", "verify"]
+    )
+
+    add_source_args(parser)
+
+    parser.add_argument(
+        "--speed",
+        type=float,
+        default=0.0
+    )
+
+    args = parser.parse_args()
+    r = client()
+
+    if args.action == "reset":
+        reset(r)
+
+    elif args.action == "run":
+        print("Simulation de rejeu de données historiques.")
+
+        run(
+            r,
+            iter_chunks(args.source, args.path, args.limit),
+            speed=args.speed,
+            expected_total=args.expect_total
+        )
+
+    elif args.action == "verify":
+        print("VÉRIFICATION :", verify(r))
+
+    elif args.action in ("produce", "consume"):
+        parser.error(
+            "Utiliser la commande run pour exécuter "
+            "producteur et consommateur simultanément."
+        )
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=["produce", "consume", "reset", "verify"])
-    add_source_args(ap)
-    ap.add_argument("--speed", type=float, default=0.0)
-    a = ap.parse_args()
-    r = client()
-    
-    if a.action == "reset":
-        reset(r)
-    elif a.action == "produce":
-        # On précise dans la console qu'il s'agit d'un rejeu
-        print("Simulation de rejeu de données historiques...")
-        print(produce(r, iter_chunks(a.source, a.path, a.limit), a.speed))
-    elif a.action == "consume":
-        print(consume(r))
-    elif a.action == "verify":
-        print(verify(r))
+    main()

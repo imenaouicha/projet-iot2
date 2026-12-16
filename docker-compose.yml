@@ -1,18 +1,40 @@
+
 services:
   neo4j:
     image: neo4j:5
-    ports: ["7474:7474", "7687:7687"]
+    container_name: projetbigdata_git-neo4j-1
+    ports:
+      - "7474:7474"
+      - "7687:7687"
     environment:
       NEO4J_AUTH: neo4j/iot23password
       NEO4J_server_memory_heap_max__size: 1G
-    volumes: ["neo4j_data:/data"]
+    volumes:
+      - neo4j_data:/data
+
   redis:
     image: redis:7
-    ports: ["6379:6379"]
+    container_name: projetbigdata_git-redis-1
+    ports:
+      - "6379:6379"
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+    volumes:
+      - redis_data:/data
+
   mongo:
     image: mongo:7
-    ports: ["27017:27017"]
-    volumes: ["mongo_data:/data/db"]
+    container_name: projetbigdata_git-mongo-1
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
 volumes:
   neo4j_data:
   mongo_data:
+  redis_data:
